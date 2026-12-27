@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Installs keyd and the shortcuts from shortcuts.conf. Safe to run more than once.
-# Usage: ./install.sh [--clipboard[=KEYS]]
+# Usage: ./install.sh [--clipboard[=KEYS] | --no-clipboard]
+#   (no option)        ask whether to set up the clipboard history
 #   --clipboard        also install CopyQ and open its history with super+v
 #   --clipboard=KEYS   same, with keys of your choice, e.g. --clipboard=ctrl+alt+h
+#   --no-clipboard     only the shortcuts, without asking
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,16 +17,28 @@ die() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 find_keyd() { command -v keyd.rvaiya || command -v keyd; }
 
 CLIPBOARD_KEYS=""
+ASK_CLIPBOARD=1
 for arg in "$@"; do
   case "$arg" in
-    --clipboard) CLIPBOARD_KEYS="super+v" ;;
-    --clipboard=?*) CLIPBOARD_KEYS="${arg#--clipboard=}" ;;
-    *) die "Unknown option: $arg. Usage: ./install.sh [--clipboard[=KEYS]]" ;;
+    --clipboard) CLIPBOARD_KEYS="super+v"; ASK_CLIPBOARD="" ;;
+    --clipboard=?*) CLIPBOARD_KEYS="${arg#--clipboard=}"; ASK_CLIPBOARD="" ;;
+    --no-clipboard) CLIPBOARD_KEYS=""; ASK_CLIPBOARD="" ;;
+    *) die "Unknown option: $arg. Usage: ./install.sh [--clipboard[=KEYS] | --no-clipboard]" ;;
   esac
 done
 
 [ "$(id -u)" -ne 0 ] || die "Run without sudo. The script asks for the password when needed."
 [ -d /run/systemd/system ] || die "This script requires systemd."
+
+# Ask only in a terminal, and only if the history is not set up yet.
+if [ -n "$ASK_CLIPBOARD" ] && [ -t 0 ] \
+  && ! grep -qs '^X-Linux-Shortcuts=true' "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/copyq.desktop"; then
+  read -rp "Set up clipboard history too? It installs CopyQ. [y/N] " answer
+  if [[ "${answer,,}" =~ ^(y|yes|s|sim)$ ]]; then
+    read -rp "Keys to open it [super+v]: " CLIPBOARD_KEYS
+    CLIPBOARD_KEYS="${CLIPBOARD_KEYS:-super+v}"
+  fi
+fi
 
 say "1/3 Installing keyd"
 if find_keyd >/dev/null; then

@@ -28,11 +28,12 @@ cd linux-shortcuts
 
 ### Optional: clipboard history
 
-This installs [CopyQ](https://github.com/hluk/CopyQ) and requires an X11 session:
+`install.sh` asks whether you want it and which keys to use. It installs [CopyQ](https://github.com/hluk/CopyQ) and requires an X11 session. To skip the question:
 
 ```
 ./install.sh --clipboard                # Super + V
 ./install.sh --clipboard=ctrl+alt+h     # keys of your choice
+./install.sh --no-clipboard             # only the shortcuts
 ```
 
 To change the keys later, run `./clipboard.sh ctrl+alt+h`. CopyQ stores what you copy, which can include passwords.
