@@ -11,3 +11,11 @@ else
   sudo rm -f "$TARGET"
   echo "Shortcuts removed. To remove the program too: sudo apt remove keyd"
 fi
+
+# Clipboard history (only if clipboard.sh set it up).
+AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/copyq.desktop"
+if grep -qs '^X-Linux-Shortcuts=true' "$AUTOSTART"; then
+  rm -f "$AUTOSTART"
+  copyq eval "setCommands(commands().filter(function (c) { return c.name != 'linux-shortcuts: clipboard history'; }))" >/dev/null 2>&1 || true
+  echo "Clipboard shortcut removed. To remove CopyQ too: sudo apt remove copyq"
+fi

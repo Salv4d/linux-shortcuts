@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # Installs keyd and the shortcuts from shortcuts.conf. Safe to run more than once.
+# Usage: ./install.sh [--clipboard[=KEYS]]
+#   --clipboard        also install CopyQ and open its history with super+v
+#   --clipboard=KEYS   same, with keys of your choice, e.g. --clipboard=ctrl+alt+h
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,6 +13,15 @@ say() { printf '\n==> %s\n' "$*"; }
 die() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 # Debian packages name the binary keyd.rvaiya.
 find_keyd() { command -v keyd.rvaiya || command -v keyd; }
+
+CLIPBOARD_KEYS=""
+for arg in "$@"; do
+  case "$arg" in
+    --clipboard) CLIPBOARD_KEYS="super+v" ;;
+    --clipboard=?*) CLIPBOARD_KEYS="${arg#--clipboard=}" ;;
+    *) die "Unknown option: $arg. Usage: ./install.sh [--clipboard[=KEYS]]" ;;
+  esac
+done
 
 [ "$(id -u)" -ne 0 ] || die "Run without sudo. The script asks for the password when needed."
 [ -d /run/systemd/system ] || die "This script requires systemd."
@@ -53,3 +65,7 @@ fi
 
 say "Done. The shortcuts are active."
 echo "Emergency: Backspace + Esc + Enter together stop keyd and restore the normal keyboard."
+
+if [ -n "$CLIPBOARD_KEYS" ]; then
+  "$HERE/clipboard.sh" "$CLIPBOARD_KEYS"
+fi
