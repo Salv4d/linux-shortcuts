@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Installs keyd and the shortcuts from shortcuts.conf. Safe to run more than once.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SOURCE="$HERE/shortcuts.conf"
+TARGET="/etc/keyd/default.conf"
+
+say() { printf '\n==> %s\n' "$*"; }
+die() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
+# Debian packages name the binary keyd.rvaiya.
+find_keyd() { command -v keyd.rvaiya || command -v keyd; }
+
+[ "$(id -u)" -ne 0 ] || die "Run without sudo. The script asks for the password when needed."
+[ -d /run/systemd/system ] || die "This script requires systemd."
+
+say "1/3 Installing keyd"
+if find_keyd >/dev/null; then
+  echo "Already installed."
+elif command -v apt-get >/dev/null; then
+  sudo apt-get update
+  if ! apt-cache show keyd >/dev/null 2>&1; then
+    # Not in the Ubuntu 24.04 archive: use the PPA linked by the keyd project.
+    command -v add-apt-repository >/dev/null || sudo apt-get install -y software-properties-common
+    sudo add-apt-repository -y ppa:keyd-team/ppa
+    sudo apt-get update
+  fi
+  sudo apt-get install -y keyd
+elif command -v pacman >/dev/null; then
+  sudo pacman -S --needed --noconfirm keyd
+else
+  die "Install keyd manually (https://github.com/rvaiya/keyd) and run this again."
+fi
+find_keyd >/dev/null || die "keyd was not found after installation."
+
+say "2/3 Copying the shortcuts"
+if [ -e "$TARGET" ] && [ ! -e "$TARGET.before-shortcuts" ] && ! grep -q 'Installed as /etc/keyd/default.conf by install.sh' "$TARGET"; then
+  sudo cp -p "$TARGET" "$TARGET.before-shortcuts"
+  echo "Previous configuration saved to $TARGET.before-shortcuts"
+fi
+sudo install -Dm644 "$SOURCE" "$TARGET"
+
+say "3/3 Activating"
+started_at="$(date '+%Y-%m-%d %H:%M:%S')"
+sudo systemctl enable keyd
+sudo systemctl restart keyd
+sleep 1
+systemctl is-active --quiet keyd || die "The service did not start. See: sudo journalctl -eu keyd"
+# keyd skips invalid lines and keeps running, so errors only show in the log.
+if sudo journalctl -u keyd --since "$started_at" --no-pager | grep -iE 'error|failed'; then
+  die "keyd rejected part of shortcuts.conf. See the lines above."
+fi
+
+say "Done. The shortcuts are active."
+echo "Emergency: Backspace + Esc + Enter together stop keyd and restore the normal keyboard."
