@@ -53,13 +53,14 @@ fi
 sudo install -Dm644 "$SOURCE" "$TARGET"
 
 say "3/3 Activating"
-started_at="$(date '+%Y-%m-%d %H:%M:%S')"
 sudo systemctl enable keyd
 sudo systemctl restart keyd
 sleep 1
 systemctl is-active --quiet keyd || die "The service did not start. See: sudo journalctl -eu keyd"
 # keyd skips invalid lines and keeps running, so errors only show in the log.
-if sudo journalctl -u keyd --since "$started_at" --no-pager | grep -iE 'error|failed'; then
+# Reads only the new process: stopping the old one logs a harmless "Failed".
+pid="$(systemctl show -p MainPID --value keyd)"
+if sudo journalctl "_PID=$pid" -b --no-pager | grep -iE 'error|failed'; then
   die "keyd rejected part of shortcuts.conf. See the lines above."
 fi
 
