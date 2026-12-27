@@ -28,7 +28,7 @@ cd linux-shortcuts
 
 ### Optional: clipboard history
 
-`install.sh` asks whether you want it and which keys to use. It installs [CopyQ](https://github.com/hluk/CopyQ) and requires an X11 session. To skip the question:
+`install.sh` asks whether you want it and which keys to use. It installs [CopyQ](https://github.com/hluk/CopyQ) and requires Cinnamon or an X11 session. To skip the question:
 
 ```
 ./install.sh --clipboard                # Super + V

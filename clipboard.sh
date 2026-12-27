@@ -5,6 +5,7 @@
 set -euo pipefail
 
 KEYS="${1:-super+v}"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/copyq.desktop"
 
 say() { printf '\n==> %s\n' "$*"; }
@@ -15,7 +16,9 @@ KEYS="${KEYS,,}"
 [[ "$KEYS" =~ ^((super|meta|ctrl|alt|shift)\+)+([a-z0-9]|f[0-9]{1,2}|insert|space)$ ]] \
   || die "Invalid keys: '$KEYS'. Use modifiers (super, ctrl, alt, shift) plus one key, e.g. ctrl+alt+h"
 [ -n "${DISPLAY:-}" ] || die "Run this from a terminal inside your graphical session."
-if [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+CINNAMON=""
+case "${XDG_CURRENT_DESKTOP:-}" in *Cinnamon*) CINNAMON=1 ;; esac
+if [ -z "$CINNAMON" ] && [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
   die "CopyQ cannot register global shortcuts on Wayland. Bind the command 'copyq toggle' in your desktop's keyboard settings instead."
 fi
 
@@ -38,13 +41,18 @@ for _ in $(seq 20); do
   sleep 0.5
 done
 [ -n "$ready" ] || die "CopyQ did not start."
+# In Cinnamon the desktop owns the shortcut: its menu also listens to Super and
+# can keep a Super+key press from reaching CopyQ. Elsewhere CopyQ registers it.
 # Qt calls the Super key "meta". Other CopyQ commands are kept.
 copyq eval "
   var name = 'linux-shortcuts: clipboard history';
   var list = commands().filter(function (c) { return c.name != name; });
-  list.push({ name: name, isGlobalShortcut: true, globalShortcuts: ['${KEYS//super/meta}'], cmd: 'copyq: toggle()' });
+  if (!'$CINNAMON') list.push({ name: name, isGlobalShortcut: true, globalShortcuts: ['${KEYS//super/meta}'], cmd: 'copyq: toggle()' });
   setCommands(list);
 " >/dev/null
+if [ -n "$CINNAMON" ]; then
+  "$HERE/cinnamon-keybinding.py" set "$KEYS"
+fi
 
 mkdir -p "$(dirname "$AUTOSTART")"
 cat > "$AUTOSTART" <<'DESKTOP'
